@@ -1,0 +1,12 @@
+[
+  {
+    "id_token": "eyJkZW1vIjoiZGVtby1pZF90b2tlbi1wbGFjZWhvbGRlciJ9.demo_id_token_placeholder",
+    "access_token": "eyJkZW1vIjoiZGVtby1hY2Nlc3NfdG9rZW4tcGxhY2Vob2xkZXIifQ.demo_access_token_placeholder",
+    "refresh_token": "rt.demo_refresh_token_placeholder",
+    "account_id": "demo-account-id-placeholder",
+    "last_refresh": "2026-01-01T00:00:00.000Z",
+    "email": "demo@example.com",
+    "type": "codex",
+    "expired": "2026-01-08T00:00:00.000Z"
+  }
+]

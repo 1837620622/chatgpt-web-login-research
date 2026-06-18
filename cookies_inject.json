@@ -1,0 +1,20 @@
+[
+  {
+    "name": "__Secure-next-auth.session-token",
+    "value": "eyJkZW1vIjoic2Vzc2lvbl90b2tlbiJ9.demo_session_token_placeholder",
+    "domain": ".chatgpt.com",
+    "path": "/",
+    "secure": true,
+    "httpOnly": true,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "access_token",
+    "value": "eyJkZW1vIjoiZGVtby1hY2Nlc3NfdG9rZW4tcGxhY2Vob2xkZXIifQ.demo_access_token_placeholder",
+    "domain": ".chatgpt.com",
+    "path": "/",
+    "secure": true,
+    "httpOnly": false,
+    "sameSite": "Lax"
+  }
+]

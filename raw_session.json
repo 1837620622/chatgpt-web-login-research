@@ -1,0 +1,22 @@
+{
+  "user": {
+    "id": "user-demo-placeholder",
+    "name": "Demo User",
+    "email": "demo@example.com",
+    "image": "",
+    "email_verified": true,
+    "iat": 1767225600
+  },
+  "expires": 1767830400,
+  "accessToken": "eyJkZW1vIjoiZGVtby1hY2Nlc3NfdG9rZW4tcGxhY2Vob2xkZXIifQ.demo_access_token_placeholder",
+  "idToken": "eyJkZW1vIjoiZGVtby1pZF90b2tlbi1wbGFjZWhvbGRlciJ9.demo_id_token_placeholder",
+  "sessionToken": "eyJkZW1vIjoic2Vzc2lvbl90b2tlbiJ9.demo_session_token_placeholder",
+  "refreshToken": "rt.demo_refresh_token_placeholder",
+  "account": {
+    "id": "demo-account-id-placeholder",
+    "planType": ""
+  },
+  "is_eligible_for_plus_subscription": false,
+  "is_eligible_for_team_subscription": false,
+  "is_eligible_for_pro_subscription": false
+}
