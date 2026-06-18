@@ -7,17 +7,20 @@ CPA JSON -> ChatGPT Raw Session 格式转换
 输出结果可用于 Cookie 注入和 Playwright 会话恢复实验。
 
 用法:
-    python cpa2session.py
+    python cpa2session.py [--input CPA_AUTH.json] [--output-dir DIR]
 """
 
-import json
+import argparse
 import base64
+import json
+import sys
 import time
-from datetime import datetime, timezone
-from typing import Any, Dict
+from datetime import datetime
+from pathlib import Path
+from typing import Any
 
 
-def decode_jwt(token: str) -> Dict[str, Any]:
+def decode_jwt(token: str) -> dict[str, Any]:
     """解码 JWT 的 payload 部分（仅解码，不验证签名）
 
     参数:
@@ -37,19 +40,23 @@ def decode_jwt(token: str) -> Dict[str, Any]:
         return {}
 
 
-def convert_cpa_to_session(cpa_data: Dict[str, Any]) -> Dict[str, Any]:
+def convert_cpa_to_session(cpa_data: Any) -> dict[str, Any]:
     """将 CPA OAuth token 格式转换为 ChatGPT Raw Session 格式
 
     参数:
-        cpa_data: CPA JSON 的字典，若为列表则取第一个元素
+        cpa_data: CPA JSON 数据，支持列表或字典格式
 
     返回:
         兼容 NextAuth session 格式的字典
     """
     # ------------------------------------------------------------------
     # 兼容：若输入为 [{}] 列表格式，提取第一个元素
+    # 若为空列表，返回空字典并输出警告
     # ------------------------------------------------------------------
     if isinstance(cpa_data, list):
+        if not cpa_data:
+            print("  [警告] CPA 数据为空列表，返回空 session")
+            return {}
         cpa_data = cpa_data[0]
 
     # ------------------------------------------------------------------
@@ -62,7 +69,7 @@ def convert_cpa_to_session(cpa_data: Dict[str, Any]) -> Dict[str, Any]:
     account_id = cpa_data.get("account_id", "")
     email = cpa_data.get("email", "")
     plan_type = cpa_data.get("plan_type", "")
-    expired = cpa_data.get("expired", "")
+    expired = cpa_data.get("expired")
 
     # ------------------------------------------------------------------
     # 从 JWT payload 中提取 OAuth 声明
@@ -85,7 +92,11 @@ def convert_cpa_to_session(cpa_data: Dict[str, Any]) -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # 获取过期时间（支持 ISO 字符串和时间戳两种格式）
     # ------------------------------------------------------------------
-    expires_raw = expired or jwt_at.get("exp", int(time.time()) + 86400 * 7)
+    if expired is not None and expired != "":
+        expires_raw = expired
+    else:
+        expires_raw = jwt_at.get("exp", int(time.time()) + 86400 * 7)
+
     if isinstance(expires_raw, str):
         try:
             dt = datetime.fromisoformat(expires_raw.replace("Z", "+00:00"))
@@ -122,15 +133,73 @@ def convert_cpa_to_session(cpa_data: Dict[str, Any]) -> Dict[str, Any]:
     return session
 
 
+def build_cookies(session: dict[str, Any]) -> list[dict[str, Any]]:
+    """从 Session 构建浏览器 Cookie 注入列表
+
+    参数:
+        session: convert_cpa_to_session 返回的 session 字典
+
+    返回:
+        Cookie 字典列表，可直接保存为 JSON 用于 Playwright 注入
+    """
+    return [
+        {
+            "name": "__Secure-next-auth.session-token",
+            "value": session["sessionToken"],
+            "domain": ".chatgpt.com",
+            "path": "/",
+            "secure": True,
+            "httpOnly": True,
+            "sameSite": "Lax",
+        },
+        {
+            "name": "access_token",
+            "value": session["accessToken"],
+            "domain": ".chatgpt.com",
+            "path": "/",
+            "secure": True,
+            "httpOnly": False,
+            "sameSite": "Lax",
+        },
+    ]
+
+
+def parse_args() -> argparse.Namespace:
+    """解析命令行参数"""
+    parser = argparse.ArgumentParser(
+        description="CPA JSON -> ChatGPT Raw Session 格式转换"
+    )
+    parser.add_argument(
+        "--input",
+        default="cpa_auth.json",
+        help="CPA JSON 输入文件路径（默认: cpa_auth.json）",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=".",
+        help="输出文件目录（默认: 当前目录）",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
     """主流程：读取 CPA JSON -> 转换 -> 输出 Session + Cookie"""
+    args = parse_args()
+    input_path = Path(args.input)
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    cpa_file = "cpa_auth.json"
+    # ------------------------------------------------------------------
+    # 检查输入文件是否存在
+    # ------------------------------------------------------------------
+    if not input_path.exists():
+        print(f"[错误] 输入文件不存在: {input_path.resolve()}")
+        sys.exit(1)
 
     # ------------------------------------------------------------------
     # 读取 CPA JSON
     # ------------------------------------------------------------------
-    with open(cpa_file, "r", encoding="utf-8") as f:
+    with open(input_path, "r", encoding="utf-8") as f:
         cpa_data = json.load(f)
 
     print("=" * 60)
@@ -152,10 +221,10 @@ def main() -> None:
     # ------------------------------------------------------------------
     # 保存 Session 文件
     # ------------------------------------------------------------------
-    out_path = "raw_session.json"
-    with open(out_path, "w", encoding="utf-8") as f:
+    session_path = output_dir / "raw_session.json"
+    with open(session_path, "w", encoding="utf-8") as f:
         json.dump(session, f, indent=2, ensure_ascii=False)
-    print(f"\n[OK] 已保存到: {out_path}")
+    print(f"\n[OK] 已保存到: {session_path}")
 
     # ------------------------------------------------------------------
     # 生成浏览器 Cookie 注入 JSON
@@ -163,29 +232,10 @@ def main() -> None:
     print("\n" + "=" * 60)
     print("[3] 浏览器 Cookie 注入 JSON:")
     print("=" * 60)
-    cookies = [
-        {
-            "name": "__Secure-next-auth.session-token",
-            "value": session["sessionToken"],
-            "domain": ".chatgpt.com",
-            "path": "/",
-            "secure": True,
-            "httpOnly": True,
-            "sameSite": "Lax",
-        },
-        {
-            "name": "access_token",
-            "value": session["accessToken"],
-            "domain": ".chatgpt.com",
-            "path": "/",
-            "secure": True,
-            "httpOnly": False,
-            "sameSite": "Lax",
-        },
-    ]
+    cookies = build_cookies(session)
     print(json.dumps(cookies, indent=2, ensure_ascii=False))
 
-    cookie_path = "cookies_inject.json"
+    cookie_path = output_dir / "cookies_inject.json"
     with open(cookie_path, "w", encoding="utf-8") as f:
         json.dump(cookies, f, indent=2, ensure_ascii=False)
     print(f"\n[OK] Cookie 文件已保存到: {cookie_path}")
